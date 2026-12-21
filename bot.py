@@ -1,133 +1,513 @@
-import asyncio
-import json
-import os
-import aiohttp
-from aiohttp import web
-from aiogram import Bot, Dispatcher, types, F
-from aiogram.types import WebAppInfo, ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GIFTBOXTASHKENT — Stars, Premium & NFT</title>
+    <script src="https://telegram.org"></script>
+    <style>
+        :root {
+            --bg-color: var(--tg-theme-bg-color, #0f172a);
+            --text-color: var(--tg-theme-text-color, #ffffff);
+            --hint-color: var(--tg-theme-hint-color, #94a3b8);
+            --button-color: var(--tg-theme-button-color, #38bdf8);
+            --button-text: var(--tg-theme-button-text-color, #0f172a);
+            --secondary-bg: var(--tg-theme-secondary-bg-color, #1e293b);
+        }
 
-# ================= SOZLAMALAR =================
-BOT_TOKEN = "9243510463:AAGKGiSKGPjk7ZDmZ1sMubYmiDBybSr28JU"
-ADMIN_ID = 7984427079
-WEBAPP_URL = "https://vercel.app"
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
 
-# Fragment API / Avto-Stars xizmati kaliti (ixtiyoriy, avto-yuborish uchun)
-FRAGMENT_API_URL = "https://fragment-api.com"
-FRAGMENT_API_KEY = "SIZNING_FRAGMENT_API_KEY"
-# ==============================================
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            padding: 16px;
+            padding-bottom: 40px;
+        }
 
-bot = Bot(token=BOT_TOKEN)
-dp = Dispatcher()
-pending_orders = {}
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 18px;
+            background: linear-gradient(135deg, #1e293b, #0f172a);
+            padding: 16px;
+            border-radius: 16px;
+            border: 1px solid rgba(56, 189, 248, 0.25);
+        }
 
-# Fragment API orqali Starslarni avtomatik yuborish
-async def send_stars_automatically(username: str, stars_amount: int) -> bool:
-    if not FRAGMENT_API_KEY or FRAGMENT_API_KEY == "SIZNING_FRAGMENT_API_KEY":
-        return False
-    clean_username = username.replace("@", "")
-    headers = {
-        "Authorization": f"Bearer {FRAGMENT_API_KEY}",
-        "Content-Type": "application/json"
-    }
-    payload = {"username": clean_username, "quantity": stars_amount}
-    try:
-        async with aiohttp.ClientSession() as session:
-            async with session.post(FRAGMENT_API_URL, json=payload, headers=headers) as resp:
-                return resp.status == 200
-    except Exception as e:
-        print(f"Fragment API xatosi: {e}")
-        return False
+        .brand-title {
+            font-size: 18px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            color: #38bdf8;
+        }
 
-@dp.message(F.text == "/start")
-async def start_cmd(message: types.Message):
-    kb = ReplyKeyboardMarkup(
-        keyboard=[
-            [KeyboardButton(text="🎁 Открыть GIFTBOXTASHKENT", web_app=WebAppInfo(url=WEBAPP_URL))]
-        ],
-        resize_keyboard=True
-    )
-    await message.answer(
-        "👋 Добро пожаловать в **GIFTBOXTASHKENT**!\n\n"
-        "Выберите нужный раздел (**Stars**, **Premium** или **NFT**) по кнопке ниже 👇",
-        reply_markup=kb,
-        parse_mode="Markdown"
-    )
+        .user-greeting {
+            font-size: 13px;
+            color: var(--hint-color);
+            margin-top: 3px;
+        }
 
-@dp.message(F.web_app_data)
-async def handle_webapp_data(message: types.Message):
-    data = json.loads(message.web_app_data.data)
-    price = int(data["price"])
-    username = data["username"]
-    item_type = data.get("type", "stars")
-    amount = int(data.get("amount", 0))
+        .tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 18px;
+            background: var(--secondary-bg);
+            padding: 6px;
+            border-radius: 12px;
+        }
 
-    pending_orders[price] = {
-        "user_id": message.from_user.id,
-        "username": username,
-        "title": data["title"],
-        "type": item_type,
-        "amount": amount
-    }
+        .tab-btn {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--hint-color);
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
 
-    await message.answer(
-        f"⏳ **Заявка принята!**\n\n"
-        f"📦 Товар: **{data['title']}**\n"
-        f"💰 Сумма к оплате: **{price:,} сум**\n"
-        f"👤 Получатель: **{username}**\n\n"
-        f"📸 Отправьте скриншот чека в этот чат. После подтверждения товар зачислится автоматически!",
-        parse_mode="Markdown"
-    )
+        .tab-btn.active {
+            background: #38bdf8;
+            color: #0f172a;
+        }
 
-    admin_kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="✅ Подтвердить и отправить", callback_data=f"approve_{price}")]
-    ])
-    await bot.send_message(
-        ADMIN_ID,
-        f"🆕 Новый заказ!\nТовар: {data['title']}\nСумма: {price} сум\nКому: {username}",
-        reply_markup=admin_kb
-    )
+        .section {
+            display: none;
+        }
 
-@dp.message(F.photo)
-async def handle_photo(message: types.Message):
-    await message.forward(ADMIN_ID)
-    await message.answer("📸 Чек получен! Ожидайте подтверждения оплаты.")
+        .section.active {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
 
-@dp.callback_query(F.data.startswith("approve_"))
-async def approve_order(callback: types.CallbackQuery):
-    price = int(callback.data.split("_")[1])
-    if price in pending_orders:
-        order = pending_orders.pop(price)
-        auto_sent = False
-        if order["type"] == "stars" and order["amount"] > 0:
-            auto_sent = await send_stars_automatically(order["username"], order["amount"])
+        .card {
+            background: var(--secondary-bg);
+            border-radius: 16px;
+            padding: 14px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
 
-        status_text = "автоматически отправлены через API!" if auto_sent else "подтверждена, заказ выполнен!"
-        await bot.send_message(
-            order["user_id"],
-            f"🎉 Оплата за **{order['title']}** {status_text}\n👤 Получатель: **{order['username']}**",
-            parse_mode="Markdown"
-        )
-        await callback.message.edit_text(f"✅ Заказ ({order['title']} -> {order['username']}) выполнен!")
-    else:
-        await callback.answer("Заказ уже обработан.", show_alert=True)
+        .card-icon {
+            font-size: 32px;
+            margin-bottom: 6px;
+        }
 
-# Render 24/7 uyg'oq turishi uchun kichik veb-server
-async def health_check(request):
-    return web.Response(text="GIFTBOXTASHKENT Bot is running 24/7!")
+        .card-title {
+            font-size: 14px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
 
-async def start_web_server():
-    app = web.Application()
-    app.router.add_get("/", health_check)
-    runner = web.AppRunner(app)
-    await runner.setup()
-    port = int(os.environ.get("PORT", 10000))
-    site = web.TCPSite(runner, "0.0.0.0", port)
-    await site.start()
+        .card-price {
+            font-size: 13px;
+            color: #38bdf8;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
 
-async def main():
-    await start_web_server()
-    print("Bot 24/7 rejimda ishga tushdi!")
-    await dp.start_polling(bot)
+        .buy-btn {
+            background: #38bdf8;
+            color: #0f172a;
+            border: none;
+            padding: 9px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 13px;
+            cursor: pointer;
+            width: 100%;
+        }
 
-if __name__ == "__main__":
-    asyncio.run(main())
+        .buy-btn:active {
+            opacity: 0.85;
+        }
+
+        .section.premium-list.active {
+            grid-template-columns: 1fr;
+        }
+
+        .premium-card {
+            flex-direction: row;
+            align-items: center;
+            text-align: left;
+            padding: 14px 16px;
+        }
+
+        .premium-card .card-icon {
+            margin-bottom: 0;
+            margin-right: 14px;
+        }
+
+        .premium-info {
+            flex: 1;
+        }
+
+        .premium-card .buy-btn {
+            width: auto;
+            padding: 10px 18px;
+        }
+
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            align-items: flex-end;
+            justify-content: center;
+        }
+
+        .modal-overlay.open {
+            display: flex;
+        }
+
+        .modal-box {
+            background: var(--secondary-bg);
+            width: 100%;
+            max-width: 480px;
+            border-radius: 22px 22px 0 0;
+            padding: 20px;
+            animation: slideUp 0.25s ease-out;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .close-btn {
+            background: rgba(255,255,255,0.1);
+            border: none;
+            color: #fff;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        .card-box {
+            background: #0f172a;
+            padding: 14px;
+            border-radius: 12px;
+            margin: 12px 0;
+            border: 1px dashed #38bdf8;
+        }
+
+        .card-number-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 8px;
+        }
+
+        .card-num {
+            font-size: 17px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: #ffffff;
+        }
+
+        .copy-btn {
+            background: #38bdf8;
+            color: #0f172a;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .input-group {
+            margin-bottom: 14px;
+        }
+
+        .input-group label {
+            display: block;
+            font-size: 12px;
+            color: var(--hint-color);
+            margin-bottom: 6px;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 12px;
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.15);
+            background: #0f172a;
+            color: #fff;
+            font-size: 14px;
+        }
+
+        .confirm-pay-btn {
+            width: 100%;
+            padding: 14px;
+            background: #22c55e;
+            color: #ffffff;
+            border: none;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div>
+            <div class="brand-title">🎁 GIFTBOXTASHKENT</div>
+            <div class="user-greeting" id="user-name">Добро пожаловать в магазин!</div>
+        </div>
+        <div style="font-size: 28px;">💎</div>
+    </div>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('stars', this)">⭐ Stars</button>
+        <button class="tab-btn" onclick="switchTab('premium', this)">🚀 Premium</button>
+        <button class="tab-btn" onclick="switchTab('nft', this)">🖼 NFT</button>
+    </div>
+
+    <!-- Stars (от 50 до 10 000) -->
+    <div id="stars" class="section active">
+        <div class="card">
+            <div class="card-icon">⭐</div>
+            <div class="card-title">50 Stars</div>
+            <div class="card-price">13 500 сум</div>
+            <button class="buy-btn" onclick="openPaymentModal('50 Stars', 13500, 'stars', 50)">Купить</button>
+        </div>
+        <div class="card">
+            <div class="card-icon">🌟</div>
+            <div class="card-title">100 Stars</div>
+            <div class="card-price">26 000 сум</div>
+            <button class="buy-btn" onclick="openPaymentModal('100 Stars', 26000, 'stars', 100)">Купить</button>
+        </div>
+        <div class="card">
+            <div class="card-icon">✨</div>
+            <div class="card-title">250 Stars</div>
+            <div class="card-price">64 000 сум</div>
+            <button class="buy-btn" onclick="openPaymentModal('250 Stars', 64000, 'stars', 250)">Купить</button>
+        </div>
+        <div class="card">
+            <div class="card-icon">💫</div>
+            <div class="card-title">500 Stars</div>
+            <div class="card-price">125 000 сум</div>
+            <button class="buy-btn" onclick="openPaymentModal('500 Stars', 125000, 'stars', 500)">Купить</button>
+        </div>
+        <div class="card">
+            <div class="card-icon">🌠</div>
+            <div class="card-title">1 000 Stars</div>
+            <div class="card-price">245 000 сум</div>
+            <button class="buy-btn" onclick="openPaymentModal('1000 Stars', 245000, 'stars', 1000)">Купить</button>
+        </div>
+        <div class="card">
+            <div class="card-icon">🔥</div>
+            <div class="card-title">2 500 Stars</div>
+            <div class="card-price">600 000 сум</div>
+            <button class="buy-btn" onclick="openPaymentModal('2500 Stars', 600000, 'stars', 2500)">Купить</button>
+        </div>
+        <div class="card">
+            <div class="card-icon">💎</div>
+            <div class="card-title">5 000 Stars</div>
+            <div class="card-price">1 180 000 сум</div>
+            <button class="buy-btn" onclick="openPaymentModal('5000 Stars', 1180000, 'stars', 5000)">Купить</button>
+        </div>
+        <div class="card">
+            <div class="card-icon">👑</div>
+            <div class="card-title">10 000 Stars</div>
+            <div class="card-price">2 320 000 сум</div>
+            <button class="buy-btn" onclick="openPaymentModal('10000 Stars', 2320000, 'stars', 10000)">Купить</button>
+        </div>
+    </div>
+
+    <!-- Premium (включая 1 месяц за 45 000 сум) -->
+    <div id="premium" class="section premium-list">
+        <div class="card premium-card">
+            <div class="card-icon">⚡</div>
+            <div class="premium-info">
+                <div class="card-title">Telegram Premium — 1 мес.</div>
+                <div class="card-price" style="margin-bottom:0;">45 000 сум</div>
+            </div>
+            <button class="buy-btn" onclick="openPaymentModal('Premium 1 мес.', 45000, 'premium', 1)">Купить</button>
+        </div>
+        <div class="card premium-card">
+            <div class="card-icon">🟣</div>
+            <div class="premium-info">
+                <div class="card-title">Telegram Premium — 3 мес.</div>
+                <div class="card-price" style="margin-bottom:0;">165 000 сум</div>
+            </div>
+            <button class="buy-btn" onclick="openPaymentModal('Premium 3 мес.', 165000, 'premium', 3)">Купить</button>
+        </div>
+        <div class="card premium-card">
+            <div class="card-icon">🔮</div>
+            <div class="premium-info">
+                <div class="card-title">Telegram Premium — 6 мес.</div>
+                <div class="card-price" style="margin-bottom:0;">240 000 сум</div>
+            </div>
+            <button class="buy-btn" onclick="openPaymentModal('Premium 6 мес.', 240000, 'premium', 6)">Купить</button>
+        </div>
+        <div class="card premium-card">
+            <div class="card-icon">👑</div>
+            <div class="premium-info">
+                <div class="card-title">Telegram Premium — 12 мес.</div>
+                <div class="card-price" style="margin-bottom:0;">420 000 сум</div>
+            </div>
+            <button class="buy-btn" onclick="openPaymentModal('Premium 12 мес.', 420000, 'premium', 12)">Купить</button>
+        </div>
+    </div>
+
+    <!-- NFT (8 коллекционных подарков) -->
+    <div id="nft" class="section">
+        <div class="card">
+            <div class="card-icon">🐸</div>
+            <div class="card-title">Plush Pepe</div>
+            <div class="card-price">1 800 000 сум</div>
+            <button class="buy-btn" onclick="openPaymentModal('NFT Plush Pepe', 1800000, 'nft', 1)">Купить</button>
+        </div>
+        <div class="card">
+            <div class="card-icon">🧢</div>
+            <div class="card-title">Durov's Cap</div>
+            <div class="card-price">4 500 000 сум</div>
+            <button class="buy-btn" onclick="openPaymentModal('NFT Durov Cap', 4500000, 'nft', 1)">Купить</button>
+        </div>
+        <div class="card">
+            <div class="card-icon">💎</div>
+            <div class="card-title">TON Diamond</div>
+            <div class="card-price">1 200 000 сум</div>
+            <button class="buy-btn" onclick="openPaymentModal('NFT TON Diamond', 1200000, 'nft', 1)">Купить</button>
+        </div>
+        <div class="card">
+            <div class="card-icon">🚀</div>
+            <div class="card-title">Stellar Rocket</div>
+            <div class="card-price">650 000 сум</div>
+            <button class="buy-btn" onclick="openPaymentModal('NFT Stellar Rocket', 650000, 'nft', 1)">Купить</button>
+        </div>
+        <div class="card">
+            <div class="card-icon">🍑</div>
+            <div class="card-title">Precious Peach</div>
+            <div class="card-price">950 000 сум</div>
+            <button class="buy-btn" onclick="openPaymentModal('NFT Precious Peach', 950000, 'nft', 1)">Купить</button>
+        </div>
+        <div class="card">
+            <div class="card-icon">💰</div>
+            <div class="card-title">Loot Bag</div>
+            <div class="card-price">1 450 000 сум</div>
+            <button class="buy-btn" onclick="openPaymentModal('NFT Loot Bag', 1450000, 'nft', 1)">Купить</button>
+        </div>
+        <div class="card">
+            <div class="card-icon">🔮</div>
+            <div class="card-title">Astral Shard</div>
+            <div class="card-price">820 000 сум</div>
+            <button class="buy-btn" onclick="openPaymentModal('NFT Astral Shard', 820000, 'nft', 1)">Купить</button>
+        </div>
+        <div class="card">
+            <div class="card-icon">🐈‍⬛</div>
+            <div class="card-title">Scared Cat</div>
+            <div class="card-price">540 000 сум</div>
+            <button class="buy-btn" onclick="openPaymentModal('NFT Scared Cat', 540000, 'nft', 1)">Купить</button>
+        </div>
+    </div>
+
+    <!-- Модальное окно оплаты на карту -->
+    <div id="paymentModal" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3 id="modal-item-title">Оплата товара</h3>
+                <button class="close-btn" onclick="closePaymentModal()">✕</button>
+            </div>
+
+            <p style="font-size: 13px; color: var(--hint-color);">
+                Переведите <b>точную сумму</b> на карту ниже. После оплаты нажмите кнопку «Я оплатил(а)» и отправьте чек в бот.
+            </p>
+
+            <div class="card-box">
+                <div style="font-size: 13px; color: var(--hint-color);">Сумма к переводу: <b id="modal-price" style="color:#38bdf8; font-size:15px;">0 сум</b></div>
+                <div class="card-number-row">
+                    <span class="card-num" id="cardNumber">4916 9903 3451 5746</span>
+                    <button class="copy-btn" onclick="copyCard()">Копировать</button>
+                </div>
+                <div style="font-size: 12px; color: var(--hint-color); margin-top: 6px;">Карта: Uzcard / Humo (GIFTBOXTASHKENT)</div>
+            </div>
+
+            <div class="input-group">
+                <label>Ваш @username в Telegram (куда зачислить):</label>
+                <input type="text" id="targetUsername" placeholder="@username">
+            </div>
+
+            <button class="confirm-pay-btn" onclick="confirmPayment()">✅ Я оплатил(а)</button>
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+
+        let currentOrder = {};
+
+        if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
+            const user = tg.initDataUnsafe.user;
+            document.getElementById('user-name').innerText = `Привет, ${user.first_name}!`;
+            if (user.username) {
+                document.getElementById('targetUsername').value = `@${user.username}`;
+            }
+        }
+
+        function switchTab(tabId, btnElement) {
+            document.querySelectorAll('.section').forEach(sec => sec.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            btnElement.classList.add('active');
+        }
+
+        function openPaymentModal(title, priceNum, type, amount) {
+            const uniquePrice = priceNum + Math.floor(Math.random() * 99) + 1;
+            currentOrder = { title, price: uniquePrice, type, amount };
+            
+            document.getElementById('modal-item-title').innerText = title;
+            document.getElementById('modal-price').innerText = `${uniquePrice.toLocaleString('ru-RU')} сум`;
+            document.getElementById('paymentModal').classList.add('open');
+        }
+
+        function closePaymentModal() {
+            document.getElementById('paymentModal').classList.remove('open');
+        }
+
+        function copyCard() {
+            const cardText = document.getElementById('cardNumber').innerText.replace(/\s/g, '');
+            navigator.clipboard.writeText(cardText);
+            tg.showAlert('Номер карты скопирован!');
+        }
+
+        function confirmPayment() {
+            const username = document.getElementById('targetUsername').value.trim();
+            if (!username || !username.startsWith('@')) {
+                tg.showAlert('Пожалуйста, введите корректный @username (начинается с @)');
+                return;
+            }
+            currentOrder.username = username;
+            tg.sendData(JSON.stringify(currentOrder));
+        }
+    </script>
+</body>
+</html>
