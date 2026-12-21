@@ -7,7 +7,7 @@ from aiogram import Bot, Dispatcher, types, F
 from aiogram.types import WebAppInfo, ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
 
 # ================= SOZLAMALAR =================
-BOT_TOKEN = "YANGI_TO'LIQ_BOT_TOKENINGIZ"
+BOT_TOKEN = "9243510463:AAGKGiSKGPjk7ZDmZ1sMubYmiDBybSr28JU"
 ADMIN_ID = 7984427079
 WEBAPP_URL = "https://vercel.app"
 
